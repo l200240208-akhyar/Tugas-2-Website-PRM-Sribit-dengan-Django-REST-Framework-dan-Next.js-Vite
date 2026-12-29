@@ -47,17 +47,17 @@ const RESOURCE_GROUPS = [
   {
     label: "Konten Website",
     items: [
-      { id: "berita", label: "Berita", icon: Newspaper },
-      { id: "agenda", label: "Agenda", icon: CalendarDays },
-      { id: "layanan", label: "Layanan / Program", icon: BriefcaseBusiness },
-      { id: "pengurus", label: "Pengurus", icon: UsersRound },
-      { id: "profil", label: "Profil Organisasi", icon: Building2 },
-      { id: "tautan", label: "Tautan Terkait", icon: Link2 },
+      { id: "berita", label: "Berita", icon: Newspaper, permission: "website.view_berita" },
+      { id: "agenda", label: "Agenda", icon: CalendarDays, permission: "website.view_agenda" },
+      { id: "layanan", label: "Layanan / Program", icon: BriefcaseBusiness, permission: "website.view_layanan" },
+      { id: "pengurus", label: "Pengurus", icon: UsersRound, permission: "website.view_pengurus" },
+      { id: "profil", label: "Profil Organisasi", icon: Building2, permission: "website.view_profil" },
+      { id: "tautan", label: "Tautan Terkait", icon: Link2, permission: "website.view_tautanterkait" },
     ],
   },
   {
     label: "Komunikasi",
-    items: [{ id: "pesan", label: "Pesan Masuk", icon: Mail }],
+    items: [{ id: "pesan", label: "Pesan Masuk", icon: Mail, permission: "website.view_pesanmasuk" }],
   },
   {
     label: "Akun & Otorisasi",
@@ -431,7 +431,17 @@ export default function KelolaClient() {
           className="min-w-0 rounded-2xl border border-border bg-white p-2 shadow-sm lg:sticky lg:top-24 lg:self-start lg:p-3"
         >
           <div className="flex gap-2 overflow-x-auto lg:block lg:overflow-visible">
-            {RESOURCE_GROUPS.filter((group) => !group.superuserOnly || staff?.is_superuser).map(
+            {RESOURCE_GROUPS
+              .map((group) => ({
+                ...group,
+                items: group.items.filter(
+                  (item) =>
+                    (staff?.is_superuser || staff?.permissions?.includes(item.permission)) &&
+                    (!group.superuserOnly || staff?.is_superuser)
+                ),
+              }))
+              .filter((group) => group.items.length > 0)
+              .map(
               (group) => (
                 <div key={group.label} className="shrink-0 lg:mb-5 lg:last:mb-0">
                   <p className="hidden px-3 text-[11px] font-bold uppercase tracking-wider text-ink-muted lg:block">

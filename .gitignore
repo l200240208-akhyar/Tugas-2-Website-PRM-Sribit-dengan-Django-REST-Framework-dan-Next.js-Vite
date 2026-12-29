@@ -1,0 +1,29 @@
+﻿# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Python / Django
+__pycache__/
+*.py[cod]
+.venv/
+db.sqlite3
+db.sqlite3-*
+staticfiles/
+media/
+backend/berita_12.json
+backend/data_backup*.json
+backend/db.sqlite3.backup
+
+# Node / Next.js
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

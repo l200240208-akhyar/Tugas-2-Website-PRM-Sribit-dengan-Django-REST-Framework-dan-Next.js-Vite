@@ -47,7 +47,10 @@ INSTALLED_APPS = [
     "corsheaders",
     "rest_framework",
     "drf_spectacular",
+    "cloudinary",
+    "cloudinary_storage",
     # Aplikasi lokal
+
     "website",
 ]
 
@@ -123,32 +126,48 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 WHITENOISE_MANIFEST_STRICT = False
 
-# Object Storage (S3-compatible: Supabase Storage, Cloudflare R2, AWS S3)
-USE_S3_STORAGE = bool(os.getenv("AWS_STORAGE_BUCKET_NAME", "").strip())
+# Penyimpanan media: lokal untuk pengembangan, Cloudinary untuk produksi.
+USE_CLOUDINARY_STORAGE = env_bool(
+    "USE_CLOUDINARY_STORAGE",
+    default=False,
+)
 
-if USE_S3_STORAGE:
-    AWS_STORAGE_BUCKET_NAME = os.getenv("AWS_STORAGE_BUCKET_NAME", "")
-    AWS_ACCESS_KEY_ID = os.getenv("AWS_ACCESS_KEY_ID", "")
-    AWS_SECRET_ACCESS_KEY = os.getenv("AWS_SECRET_ACCESS_KEY", "")
-    AWS_S3_ENDPOINT_URL = os.getenv("AWS_S3_ENDPOINT_URL", "") or None
-    AWS_S3_REGION_NAME = os.getenv("AWS_S3_REGION_NAME", "") or None
-    AWS_S3_CUSTOM_DOMAIN = os.getenv("AWS_S3_CUSTOM_DOMAIN", "") or None
-    AWS_S3_ADDRESSING_STYLE = os.getenv("AWS_S3_ADDRESSING_STYLE", "path")
-    AWS_DEFAULT_ACL = None
-    AWS_QUERYSTRING_AUTH = env_bool("AWS_QUERYSTRING_AUTH", default=False)
-    AWS_S3_FILE_OVERWRITE = False
+CLOUDINARY_STORAGE = {
+    "CLOUD_NAME": os.getenv("CLOUDINARY_CLOUD_NAME", ""),
+    "API_KEY": os.getenv("CLOUDINARY_API_KEY", ""),
+    "API_SECRET": os.getenv("CLOUDINARY_API_SECRET", ""),
+    "SECURE": True,
+}
+
+if USE_CLOUDINARY_STORAGE:
+    if not all([
+        CLOUDINARY_STORAGE["CLOUD_NAME"],
+        CLOUDINARY_STORAGE["API_KEY"],
+        CLOUDINARY_STORAGE["API_SECRET"],
+    ]):
+        raise ValueError(
+            "Kredensial Cloudinary wajib diatur "
+            "ketika USE_CLOUDINARY_STORAGE=True."
+        )
 
     STORAGES = {
-        "default": {"BACKEND": "storages.backends.s3.S3Storage"},
-        "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+        "default": {
+            "BACKEND": "cloudinary_storage.storage.MediaCloudinaryStorage",
+        },
+        "staticfiles": {
+            "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+        },
     }
 else:
     STORAGES = {
-        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
-        "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+        "default": {
+            "BACKEND": "django.core.files.storage.FileSystemStorage",
+        },
+        "staticfiles": {
+            "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+        },
     }
 
-DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # CORS — hanya izinkan origin FE dari env (TIDAK pernah CORS_ALLOW_ALL_ORIGINS=True)
 CORS_ALLOW_ALL_ORIGINS = False

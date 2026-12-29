@@ -4,7 +4,7 @@ from datetime import timedelta
 from io import BytesIO
 
 from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Permission
+from django.contrib.auth.models import Group, Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.urls import reverse
@@ -135,6 +135,22 @@ class PRMSribitAPITests(APITestCase):
             password="PasswordKuat123!",
             is_staff=False,
         )
+
+        staff_group, _ = Group.objects.get_or_create(name="Staf")
+        staff_permissions = Permission.objects.filter(
+            content_type__app_label="website",
+            codename__in=[
+                "view_berita",
+                "add_berita",
+                "change_berita",
+                "delete_berita",
+                "view_pesanmasuk",
+                "change_pesanmasuk",
+                "delete_pesanmasuk",
+            ],
+        )
+        staff_group.permissions.set(staff_permissions)
+        self.staff_user.groups.add(staff_group)
 
     def test_backend_root_redirects_to_swagger_docs(self):
         res = self.client.get("/")
@@ -278,7 +294,7 @@ class PRMSribitAPITests(APITestCase):
             {"nama": "X", "email": "x@example.com", "subjek": "Subjek", "pesan": "Pesan baru panjang sekali."},
             format="json",
         )
-        self.assertEqual(res_post.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+        self.assertEqual(res_post.status_code, status.HTTP_403_FORBIDDEN)
 
         # PATCH hanya mengubah sudah_dibaca, isi pesan tetap utuh
         res_patch = self.client.patch(
@@ -316,66 +332,45 @@ class PRMSribitAPITests(APITestCase):
         self.assertEqual(res_deleted.status_code, status.HTTP_204_NO_CONTENT)
         self.assertFalse(PesanMasuk.objects.filter(pk=pesan.pk).exists())
 
-    def test_staff_can_manage_agenda_layanan_pengurus_and_links(self):
+    def test_staff_ditolak_mengelola_agenda_layanan_pengurus_dan_tautan(self):
         routes = [
-            (
-                "kelola-agenda",
-                {
-                    "nama_kegiatan": "Pengajian Bulanan",
-                    "waktu_mulai": (timezone.now() + timedelta(days=8)).isoformat(),
-                    "tempat": "Balai Desa Sribit",
-                    "keterangan": "Pengajian warga dan keluarga.",
-                },
-                {"tempat": "Masjid Sribit"},
-            ),
-            (
-                "kelola-layanan",
-                {
-                    "nama": "Layanan Ambulan",
-                    "ringkasan": "Layanan transportasi kesehatan untuk warga.",
-                    "deskripsi": "Informasi lengkap tentang layanan kesehatan warga.",
-                    "urutan": 2,
-                },
-                {"urutan": 3},
-            ),
-            (
-                "kelola-pengurus",
-                {
-                    "nama": "Ahmad Pengurus",
-                    "jabatan": "Sekretaris",
-                    "bidang": "Pimpinan Harian",
-                    "periode": "2022-2027",
-                    "urutan": 2,
-                },
-                {"jabatan": "Wakil Sekretaris"},
-            ),
-            (
-                "kelola-tautan",
-                {
-                    "nama": "PWM Jawa Tengah",
-                    "url": "https://pwmjateng.com/",
-                    "urutan": 2,
-                },
-                {"urutan": 3},
-            ),
+            ("kelola-agenda", {
+                "nama_kegiatan": "Pengajian Bulanan",
+                "waktu_mulai": (timezone.now() + timedelta(days=8)).isoformat(),
+                "tempat": "Balai Desa Sribit",
+                "keterangan": "Pengajian warga dan keluarga.",
+            }),
+            ("kelola-layanan", {
+                "nama": "Layanan Ambulan",
+                "ringkasan": "Layanan transportasi kesehatan untuk warga.",
+                "deskripsi": "Informasi lengkap tentang layanan kesehatan warga.",
+                "urutan": 2,
+            }),
+            ("kelola-pengurus", {
+                "nama": "Ahmad Pengurus",
+                "jabatan": "Sekretaris",
+                "bidang": "Pimpinan Harian",
+                "periode": "2022-2027",
+                "urutan": 2,
+            }),
+            ("kelola-tautan", {
+                "nama": "PWM Jawa Tengah",
+                "url": "https://pwmjateng.com/",
+                "urutan": 2,
+            }),
         ]
+
         staff_token = self._get_token("pengurus", "PasswordKuat123!")
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {staff_token}")
 
-        for route, payload, changes in routes:
+        for route, payload in routes:
             with self.subTest(route=route):
-                created = self.client.post(reverse(f"{route}-list"), payload, format="json")
-                self.assertEqual(created.status_code, status.HTTP_201_CREATED)
-                detail_url = reverse(
-                    f"{route}-detail",
-                    kwargs={"pk": created.data["id"]},
+                response = self.client.post(
+                    reverse(f"{route}-list"),
+                    payload,
+                    format="json",
                 )
-                updated = self.client.patch(detail_url, changes, format="json")
-                self.assertEqual(updated.status_code, status.HTTP_200_OK)
-                for field, value in changes.items():
-                    self.assertEqual(updated.data[field], value)
-                deleted = self.client.delete(detail_url)
-                self.assertEqual(deleted.status_code, status.HTTP_204_NO_CONTENT)
+                self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
 
         regular_token = self._get_token("warga", "PasswordKuat123!")
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {regular_token}")
@@ -385,10 +380,19 @@ class PRMSribitAPITests(APITestCase):
             format="json",
         )
         self.assertEqual(forbidden.status_code, status.HTTP_403_FORBIDDEN)
-
-    def test_staff_can_update_single_organization_profile(self):
+    def test_profil_hanya_dapat_diubah_superuser(self):
         staff_token = self._get_token("pengurus", "PasswordKuat123!")
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {staff_token}")
+
+        forbidden = self.client.patch(
+            reverse("kelola-profil"),
+            {"tagline": "Perubahan oleh Staf tidak diizinkan."},
+            format="json",
+        )
+        self.assertEqual(forbidden.status_code, status.HTTP_403_FORBIDDEN)
+
+        admin_token = self._get_token("admin", "AdminKuat123!")
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {admin_token}")
 
         updated = self.client.patch(
             reverse("kelola-profil"),
@@ -408,7 +412,6 @@ class PRMSribitAPITests(APITestCase):
         )
         self.assertEqual(duplicate.status_code, status.HTTP_409_CONFLICT)
         self.assertEqual(Profil.objects.count(), 1)
-
     def test_superuser_can_manage_groups_and_users(self):
         self.client.credentials()
         staff_token = self._get_token("pengurus", "PasswordKuat123!")

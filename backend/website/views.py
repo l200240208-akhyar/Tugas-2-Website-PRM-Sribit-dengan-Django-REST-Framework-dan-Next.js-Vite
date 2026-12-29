@@ -23,7 +23,7 @@ from .models import (
     TautanTerkait,
 )
 from .pagination import BeritaPagination
-from .permissions import IsStaffMember, IsSuperuserMember
+from .permissions import IsDashboardMember, HasModelPermissions, IsSuperuserMember
 from .serializers import (
     AgendaKelolaSerializer,
     AgendaSerializer,
@@ -152,12 +152,13 @@ class MeResponseSerializer(serializers.Serializer):
     full_name = serializers.CharField()
     is_staff = serializers.BooleanField()
     is_superuser = serializers.BooleanField()
+    permissions = serializers.ListField(child=serializers.CharField())
 
 
 class MeAPIView(APIView):
     """Informasi singkat akun staf yang sedang login (memverifikasi token JWT)."""
 
-    permission_classes = [IsStaffMember]
+    permission_classes = [IsDashboardMember]
 
     @extend_schema(responses={200: MeResponseSerializer})
     def get(self, request):
@@ -170,14 +171,16 @@ class MeAPIView(APIView):
                 "full_name": user.get_full_name() or user.username,
                 "is_staff": user.is_staff,
                 "is_superuser": user.is_superuser,
+                "permissions": sorted(user.get_all_permissions()),
             }
         )
 
 
 class ProfilKelolaAPIView(GenericAPIView):
+    model = Profil
     """Create or update the single organization profile for staff."""
 
-    permission_classes = [IsStaffMember]
+    permission_classes = [HasModelPermissions]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
     serializer_class = ProfilKelolaSerializer
 
@@ -229,7 +232,7 @@ class BeritaKelolaViewSet(viewsets.ModelViewSet):
 
     queryset = Berita.objects.all().order_by("-tanggal_terbit", "-id")
     serializer_class = BeritaKelolaSerializer
-    permission_classes = [IsStaffMember]
+    permission_classes = [HasModelPermissions]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
     filter_backends = [filters.SearchFilter]
     search_fields = ["judul", "isi", "ringkasan"]
@@ -238,7 +241,7 @@ class BeritaKelolaViewSet(viewsets.ModelViewSet):
 class StaffModelViewSet(viewsets.ModelViewSet):
     """Base CRUD endpoints for staff-managed website content."""
 
-    permission_classes = [IsStaffMember]
+    permission_classes = [HasModelPermissions]
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
 
@@ -322,7 +325,7 @@ class PesanKelolaViewSet(
 
     queryset = PesanMasuk.objects.all().order_by("-waktu_kirim", "-id")
     serializer_class = PesanMasukKelolaSerializer
-    permission_classes = [IsStaffMember]
+    permission_classes = [HasModelPermissions]
 
     @action(detail=True, methods=["post", "patch"], url_path="tandai-dibaca")
     def tandai_dibaca(self, request, pk=None):

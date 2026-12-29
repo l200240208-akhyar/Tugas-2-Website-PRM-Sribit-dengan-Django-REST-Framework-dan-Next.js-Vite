@@ -28,9 +28,12 @@ urlpatterns = [
 ]
 
 # Penyajian file media lokal saat tidak memakai object storage (mis. pengembangan & Docker Compose)
-if not getattr(settings, "USE_S3_STORAGE", False):
+if not getattr(settings, "USE_CLOUDINARY_STORAGE", False):
     if settings.DEBUG:
-        urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+        urlpatterns += static(
+            settings.MEDIA_URL,
+            document_root=settings.MEDIA_ROOT,
+        )
     else:
         urlpatterns += [
             re_path(
